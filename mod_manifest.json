@@ -1,10 +1,10 @@
 {
   "id": "MerchantBlacklist",
   "pck_name": "MerchantBlacklist",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "name": "商店黑名单 / Merchant Blacklist",
   "author": "@Bilibili我叫煎包",
-  "description": "商店黑名单：过滤本地普通商店中的遗物、药水和卡牌，支持全局与角色配置、F10 面板及 Shift+右键即时拉黑。兼容游戏 0.107.1、0.111.0 和 0.113.0；0.113.0 支持主机或客机单端安装，通过原生结果通道同步实际商品和扣金。未安装端历史可能留下额外未购买／获得记录，支出显示为金币损失。Blitz 六选三服务不在过滤范围。\nMerchant blacklist for local normal shops: relics, potions and cards, global/per-character settings, F10 panel and Shift+right-click ban. Compatible with 0.107.1, 0.111.0 and 0.113.0. On 0.113.0 only the host or client using the mod needs to install it; concrete items and gold are synchronized through native messages. Unmodded peers may retain extra unpurchased/obtained history and record payment as gold lost. Blitz services are excluded.",
+  "description": "商店黑名单：过滤本地普通商店中的遗物、药水和卡牌，支持全局与角色配置、F10 面板及 Shift+右键即时拉黑。兼容游戏 0.107.1、0.111.0、0.113.0、0.114.0 和 0.115.0。0.115.0 会在购买前撤回路线票，选择奖励期间暂停投票。0.113.0 及以上支持主机或客机单端安装，通过原生结果通道同步实际商品和扣金。未安装端历史可能留下额外未购买／获得记录，支出显示为金币损失。Blitz 六选三服务不在过滤范围。\nMerchant blacklist for local normal shops: relics, potions and cards, global/per-character settings, F10 panel and Shift+right-click ban. Compatible with 0.107.1, 0.111.0, 0.113.0, 0.114.0 and 0.115.0. In 0.115.0 purchases withdraw map votes and hold them through reward selection. On 0.113.0 and later only the host or client using the mod needs to install it; concrete items and gold are synchronized through native messages. Unmodded peers may retain extra unpurchased/obtained history and record payment as gold lost. Blitz services are excluded.",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": false,

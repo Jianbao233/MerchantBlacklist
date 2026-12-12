@@ -1,10 +1,12 @@
 # MerchantBlacklist / 商店黑名单
 
-本地普通商店的遗物、药水、卡牌黑名单。当前源码版本 **0.3.1**。
+本地普通商店的遗物、药水、卡牌黑名单。当前源码版本 **0.3.2**。
+
+2026-12-13 的 0.3.2 适配游戏 **0.115.0**。联机时，购买已经替换过的库存会先撤回自己的路线票。选奖励时不能重投，交易结束后可以重新投票。如果队伍已经移动，购买会取消。等待撤票时断线或离开原库存同样会取消，迟到的确认不会补发商品。
 
 2026-11-14：0.3.1 自动版本分发包已更新至既有公开工坊条目 `3747498557`；中英文说明、线上包体大小和公开状态已回读核对。验证范围与已知限制见 `docs/VALIDATION.md`。
 
-支持游戏 **0.107.1、0.111.0、0.113.0**。统一包体内的版本启动器自动选择对应目录，无需玩家手动换包；三个目录复用同一份反射兼容实现。无硬依赖，RitsuLib / ModConfig 为可选集成；`affects_gameplay = false`。
+支持游戏 **0.107.1、0.111.0、0.113.0、0.114.0、0.115.0**。统一包体内的版本启动器自动选择对应目录，无需玩家手动换包；三个目录复用同一份反射兼容实现。无硬依赖，RitsuLib / ModConfig 为可选集成；`affects_gameplay = false`。
 
 ## 功能
 
@@ -18,7 +20,7 @@
 
 ## 联机及历史记录
 
-0.113.0 中支持主机或客机单端安装。库存替换使用独立随机状态，不推进原生玩家随机流。对本地已经替换过的普通商品，本地继续执行原生购买，网络改为发送实际商品和费用；没有发生替换的商店、单机和删卡继续使用原生购买入口。
+0.113.0 至 0.115.0 支持主机或客机单端安装。库存替换使用独立随机状态，不推进原生玩家随机流。对本地已经替换过的普通商品，本地继续执行原生购买，网络改为发送实际商品和费用；没有发生替换的商店、单机和删卡继续使用原生购买入口。
 
 **未安装端的历史可能留下异常痕迹**：原始商品仍显示未购买，替换后购入的商品另记为获得，支出显示为金币损失。仅安装端的正常购买记录不能代表双方历史相同。此版本接受并保留这项限制。
 
@@ -26,7 +28,7 @@
 
 购买期间拒绝重抽；过图同步和战斗期间拒绝新版适配操作。发送发生异常时停止本库存的后续适配购买和重抽，避免重复发货或扣费，不承诺已经回滚双方状态。
 
-与 **RefreshShop 0.3.4** 合用时：首次刷新之前由黑名单处理替换商品购买，RefreshShop 刷新之后由其购买桥接接管，避免发送两份结果。两者不互为必需前置。
+与 **RefreshShop 0.3.6** 合用时：首次刷新之前由黑名单处理替换商品购买，RefreshShop 刷新之后由其购买桥接接管，避免发送两份结果。两者不互为必需前置。
 
 ## 安装及配置
 
@@ -35,15 +37,17 @@
 ```text
 mods/MerchantBlacklist/
   MerchantBlacklist.dll              # 自动分发启动器
-  mod_manifest.json                  # 统一版本 0.3.1，最低游戏版本 0.107.1
+  mod_manifest.json                  # 统一版本 0.3.2，最低游戏版本 0.107.1
   bin/g0.107.1/MerchantBlacklist.Impl.dll
   bin/g0.111.0/MerchantBlacklist.Impl.dll
   bin/g0.113.0/MerchantBlacklist.Impl.dll
 ```
 
-启动器优先精确匹配游戏版本；没有精确目录时选择不高于游戏版本的最高目录，低于最低支持版本时拒绝加载。版本无法识别时沿用共享启动器的最新目录回退策略，不代表尚未测试的新游戏版本已经兼容。
+0.114.0 和 0.115.0 复用 `g0.113.0` 中的实现，运行时检测撤票接口。启动器优先精确匹配游戏版本；没有精确目录时选择不高于游戏版本的最高目录，低于最低支持版本时拒绝加载。版本无法识别时沿用共享启动器的最新目录回退策略，不代表尚未测试的新游戏版本已经兼容。
 
 配置默认位于 `%APPDATA%/SlayTheSpire2/mods_settings/MerchantBlacklist.json`；设置了游戏的 `SLAY_THE_SPIRE2_APPDATA` 隔离目录时，黑名单配置跟随该目录。旧配置格式继续迁移，全局和已有角色数据保留。
+
+`RAPID_SHOT` 和 `TWIN_SHOT` 在对应游戏中会自动按实际卡名归一、去重，也接受以 `CARD.` 开头的完整写法。0.113.0 使用旧 ID，0.114.0 与 0.115.0 使用新 ID。两张牌都不存在的旧版会保留原值。读取时不会改写文件，下次编辑保存时写入当前版本使用的 ID。
 
 ## 构建及验证
 
@@ -60,7 +64,7 @@ mods/MerchantBlacklist/
 # 分发选择与损坏/缺失包体诊断
 .\test-package.ps1
 
-# 四个 SDK 构建（三个版本）的真实启动器、初始化、过滤和面板回归
+# 六个 SDK 构建（五个版本）的真实启动器、初始化、过滤和面板回归
 .\test-loader.ps1
 
 # 临时安装目录：升级失败回滚、平铺迁移、新装和配置保留
@@ -72,6 +76,11 @@ mods/MerchantBlacklist/
 # 旧 SDK 原生过滤回归，复用当前资源包
 .\test.ps1 -LegacyApi -GameDataDir 'D:\A-Developing\tools\sts2_sdk_by_version\v0.111.0+build24724944'
 .\test.ps1 -LegacyApi -GameDataDir 'D:\A-Developing\tools\sts2_sdk_by_version\v0.107.1'
+
+# 0.115.0 撤票、选牌、重投和移动中拒绝购买，可直接指定已构建的版本包
+.\test-network.ps1 -VoteProtection -PackageDir .\torelease\MerchantBlacklist
+.\test-network.ps1 -VoteProtection -CombinedRefresh
+.\test-network.ps1 -VoteProtection -BothInstalled -CombinedRefresh -ReverseLoadOrder
 
 # 原生 ENet 双进程，分别覆盖主机单装与客机单装
 .\test-network.ps1 -Courier -Effects -CombatRound -Fool
@@ -91,12 +100,14 @@ mods/MerchantBlacklist/
 
 ## English
 
-Blacklist relics, potions and cards in your own normal merchant inventory. Supports game 0.107.1, 0.111.0 and 0.113.0 with one package and an automatic version loader. Install the entire MerchantBlacklist folder, including bin. All three version directories currently share the same reflection-based implementation. Press F10, use the pause menu, or Shift + right-click a shop item. RitsuLib and ModConfig are optional.
+Blacklist relics, potions and cards in your own normal merchant inventory. Supports game 0.107.1, 0.111.0, 0.113.0, 0.114.0 and 0.115.0 with one package and an automatic version loader. Install the entire MerchantBlacklist folder, including bin. All three version directories currently share the same reflection-based implementation. Press F10, use the pause menu, or Shift + right-click a shop item. RitsuLib and ModConfig are optional.
 
-Host-only and client-only installation are supported on 0.113.0 by retaining native local purchases and transmitting concrete items and gold through native messages. Replacement generation preserves vanilla RNG state and does not consume the relic grab bag. Remote inventories are never filtered. Sold slots remain empty; unavailable replacements keep the original item. Blitz services and non-merchant rewards are excluded.
+On 0.115.0, a filtered purchase waits for the map vote withdrawal, keeps voting paused throughout reward selection and rejects purchases while moving. A disconnect or shop change during withdrawal cancels the transaction. Existing Rapid Shot and Twin Shot settings follow the installed game in both directions.
+
+Host-only and client-only installation are supported on 0.113.0 through 0.115.0 by retaining native local purchases and transmitting concrete items and gold through native messages. Replacement generation preserves vanilla RNG state and does not consume the relic grab bag. Remote inventories are never filtered. Sold slots remain empty; unavailable replacements keep the original item. Blitz services and non-merchant rewards are excluded.
 
 **History on an unmodded peer can reveal differences:** original stock may appear unpurchased, acquired replacements appear as additional obtained items, and spending appears as gold lost. Purchase-hook fields converge through the normal room-transition player synchronization, rather than immediately in the merchant. In-shop reconnection with client-only installation can restore stale purchase-hook fields from the host, including Maw Bank's purchase flag. These are known limitations.
 
-Compatible with RefreshShop 0.3.4 before and after its first refresh, without duplicate purchase-result messages. Automated tests use the native game assemblies and two separate headless ENet peers; they do not establish remote Steam-session, normal-menu resume or full-run acceptance.
+Compatible with RefreshShop 0.3.6 before and after its first refresh, without duplicate purchase-result messages. Automated tests use the native game assemblies and two separate headless ENet peers; they do not establish remote Steam-session, normal-menu resume or full-run acceptance.
 
 MIT License.
