@@ -3,6 +3,59 @@ using System.Reflection;
 
 public partial class PackageRunner
 {
+    private void ShotRegression(CanvasLayer panel)
+    {
+        const string store = "Core.BlacklistStore";
+        void Select(string layer) => ModType(store).GetProperty("ActiveCategory", Flags).SetValue(null, layer);
+        string[] Cards() => ((IEnumerable<string>)Call(store, "SnapshotCards")).OrderBy(id => id).ToArray();
+        string path = (string)Call(store, "GetSettingsPath");
+        const string source = """
+            {"schema_version":4,"global":{"cards":["RAPID_SHOT","CARD.RAPID_SHOT","TWIN_SHOT","MOD.RAPID_SHOT"]},
+             "perCharacter":{"IRONCLAD":{"cards":["CARD.TWIN_SHOT","RAPID_SHOT","UNKNOWN"]},"SILENT":{"cards":["TWIN_SHOT"]}}}
+            """;
+        System.IO.File.WriteAllText(path, source);
+        Call(store, "LoadFromDisk");
+        Check(System.IO.File.ReadAllText(path) == source, "loading a previous configuration never overwrites it");
+        var id = System.Environment.GetEnvironmentVariable("MERCHANTBLACKLIST_EXPECTED_SHOT");
+        Select("GLOBAL");
+        if (string.IsNullOrEmpty(id))
+        {
+            Check(Cards().Length == 4, "games without either card retain every unknown ID");
+            Call(store, "SaveToDisk"); Call(store, "LoadFromDisk");
+            Select("IRONCLAD");
+            Check(Cards().SequenceEqual(new[] { "CARD.TWIN_SHOT", "RAPID_SHOT", "UNKNOWN" }), "old games preserve unknown character cards");
+            return;
+        }
+
+        var alias = id == "TWIN_SHOT" ? "RAPID_SHOT" : "TWIN_SHOT";
+        Check(MegaCrit.Sts2.Core.Models.ModelDb.AllCards.Any(c => c.Id.Entry == id), "expected shot exists in game models");
+        Check(Cards().SequenceEqual(new[] { "MOD.RAPID_SHOT", id }), "global aliases coalesce without touching third party entries");
+        Check(!(bool)Call(store, "AddCard", "CARD." + alias), "equivalent quick ban is idempotent");
+        Select("IRONCLAD");
+        Check(Cards().SequenceEqual(new[] { id, "UNKNOWN" }), "character aliases coalesce independently");
+        Check((bool)Call(store, "IsCardBannedInActive", alias), "editor resolves the alternate spelling");
+        Select("GLOBAL");
+        Check(!(bool)Call(store, "ToggleCard", alias), "toggling alias removes current global ID");
+        Check((bool)Call(store, "IsCardBanned", id), "current character still filters the renamed card");
+        Select("SILENT");
+        Check((bool)Call(store, "IsCardBannedForActive", "CARD." + alias), "selected character resolves full alias");
+        Call(store, "SetCards", (object)new[] { id, "CARD." + alias, "THIRD_PARTY" });
+        Check(Cards().SequenceEqual(new[] { id, "THIRD_PARTY" }.OrderBy(value => value)), "batch update deduplicates aliases");
+        object Panel(string method, params object[] args) => panel.GetType().GetMethod(method, Flags).Invoke(panel, args);
+        Panel("_SwitchTab", Enum.Parse(panel.GetType().GetNestedType("Tab", BindingFlags.NonPublic), "Cards"));
+        Panel("_OnClearPressed");
+        ((Action)Read(panel, "_confirmAction"))();
+        Check(Cards().Length == 0, "clear migrated layer");
+        Panel("_UndoLast");
+        Call(store, "LoadFromDisk");
+        Check(Cards().Contains(id) && Cards().Contains("THIRD_PARTY") && Cards().Length == 2, "undo and reload restore canonical and unknown entries");
+        Select("GLOBAL");
+        Check(Cards().SequenceEqual(new[] { "MOD.RAPID_SHOT" }), "character undo leaves global state alone");
+        System.IO.File.WriteAllText(path, """{"schema_version":2,"blacklisted_cards":["RAPID_SHOT","TWIN_SHOT"]}""");
+        Call(store, "LoadFromDisk");
+        Check(Cards().SequenceEqual(new[] { id }), "flat configuration migration");
+    }
+
     private void LayerRegression(CanvasLayer panel, string relic, string potion, string card)
     {
         var store = ModType("Core.BlacklistStore");

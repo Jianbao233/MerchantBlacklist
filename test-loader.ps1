@@ -18,7 +18,9 @@ $cases = @(
     @{ Version='0.107.1'; Sdk='v0.107.1' },
     @{ Version='0.111.0'; Sdk='v0.111.0+build24724944' },
     @{ Version='0.111.0'; Sdk='v0.111.0' },
-    @{ Version='0.113.0'; Sdk='v0.113.0+build26625880' }
+    @{ Version='0.113.0'; Sdk='v0.113.0+build26625880'; Shot='RAPID_SHOT' },
+    @{ Version='0.114.0'; Sdk='v0.114.0+build26909018'; Shot='TWIN_SHOT'; Expected='g0.113.0' },
+    @{ Version='0.115.0'; Sdk='v0.115.0+build27301894'; Shot='TWIN_SHOT'; Expected='g0.113.0' }
 )
 $results = @()
 foreach ($case in $cases) {
@@ -40,7 +42,8 @@ foreach ($case in $cases) {
     $info.Environment['MERCHANTBLACKLIST_TEST_BIN'] = $bin
     $info.Environment['MERCHANTBLACKLIST_GAME_PACK'] = Join-Path $GameDir 'SlayTheSpire2.pck'
     $info.Environment['MERCHANTBLACKLIST_TEST_PACKAGE'] = [IO.Path]::GetFullPath($PackageDir)
-    $info.Environment['MERCHANTBLACKLIST_EXPECTED_VERSION'] = 'g' + $case.Version
+    $info.Environment['MERCHANTBLACKLIST_EXPECTED_VERSION'] = $(if ($case.Expected) { $case.Expected } else { 'g' + $case.Version })
+    $info.Environment['MERCHANTBLACKLIST_EXPECTED_SHOT'] = [string]$case.Shot
     $info.Environment['MERCHANTBLACKLIST_TEST_REPORT'] = $report
     $info.Environment['SLAY_THE_SPIRE2_APPDATA'] = Join-Path $directory 'game-data'
     $info.Environment.Remove('AMS_LOADER_DRYRUN') | Out-Null

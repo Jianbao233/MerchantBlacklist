@@ -54,7 +54,7 @@ public partial class PackageRunner : Node
             var initialize = entry.GetMethod(entry.GetCustomAttribute<ModInitializerAttribute>().initializerMethod);
             initialize.Invoke(null, null);
             _impl = context.Assemblies.Single(a => a.GetName().Name == "MerchantBlacklist.Impl");
-            Check(Environment.GetEnvironmentVariable("AMS_LOADER_SELECTED_VERSION") == _expected, "exact version chosen");
+            Check(Environment.GetEnvironmentVariable("AMS_LOADER_SELECTED_VERSION") == _expected, "expected compatible version chosen");
             Check(Path.GetFullPath(_impl.Location) == Path.Combine(package, "bin", _expected, "MerchantBlacklist.Impl.dll"), "implementation came from selected package directory");
             for (int i = 0; i < 5; i++) await Frame();
             Check((bool)ModType("MerchantBlacklistMod").GetField("_initialized", Flags).GetValue(null), "deferred initialization ran without test-side EnsureInitialized");
@@ -98,6 +98,7 @@ public partial class PackageRunner : Node
             var rows = (System.Collections.IDictionary)Read(panel, "_assigned");
             Check(rows.Count > 0, "card tab callbacks populate virtual rows");
             LayerRegression(panel, relic, potion, card);
+            ShotRegression(panel);
             Call("UI.BlacklistPanel", "HidePanel"); await Frame(); await Frame();
             Check(!((Control)Read(panel, "_window")).Visible, "deferred panel close callback");
             if (atlas != null) ResourceLoader.RemoveResourceFormatLoader(atlas);

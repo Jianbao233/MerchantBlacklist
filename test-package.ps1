@@ -15,6 +15,8 @@ $cases = @(
     @{ Version='v0.111.0'; Sdk='v0.111.0+build24724944'; Expected='g0.111.0' },
     @{ Version='v0.111.0'; Sdk='v0.111.0'; Expected='g0.111.0' },
     @{ Version='v0.113.0'; Sdk='v0.113.0+build26625880'; Expected='g0.113.0' },
+    @{ Version='v0.114.0'; Sdk='v0.114.0+build26909018'; Expected='g0.113.0' },
+    @{ Version='v0.115.0'; Sdk='v0.115.0+build27301894'; Expected='g0.113.0' },
     @{ Version='v0.111.5'; Sdk='v0.111.0+build24724944'; Expected='g0.111.0' },
     @{ Version='v0.106.0'; Sdk='v0.107.1'; Expected='none'; Log='no usable implementation' },
     @{ Version='v0.113.0'; Sdk='v0.113.0+build26625880'; Expected='none'; Mutation='missing'; Log='no implementation found' },

@@ -79,9 +79,22 @@ internal static class BlacklistStore
         }
     }
 
+    // The store uses ModelId.Entry. Accept the full saved-game spelling too.
+    // Only map this exact pair when the loaded game defines one of the cards.
+    private static readonly Lazy<string> ShotEntry = new(() =>
+    {
+        var game = GameApi.Type("Models.CardModel").Assembly;
+        if (game.GetType("MegaCrit.Sts2.Core.Models.Cards.TwinShot") != null) return "TWIN_SHOT";
+        return game.GetType("MegaCrit.Sts2.Core.Models.Cards.RapidShot") != null ? "RAPID_SHOT" : null;
+    });
+
+    private static string CardEntry(string id) =>
+        id is "RAPID_SHOT" or "TWIN_SHOT" or "CARD.RAPID_SHOT" or "CARD.TWIN_SHOT" ? ShotEntry.Value ?? id : id;
+
     public static bool IsCardBanned(string entryId)
     {
         if (string.IsNullOrEmpty(entryId)) return false;
+        entryId = CardEntry(entryId);
         lock (_gate)
         {
             if (_globalCards.Contains(entryId)) return true;
@@ -119,6 +132,7 @@ internal static class BlacklistStore
     public static bool IsCardBannedInActive(string entryId)
     {
         if (string.IsNullOrEmpty(entryId)) return false;
+        entryId = CardEntry(entryId);
         lock (_gate)
         {
             return GetActiveCardSet().Contains(entryId);
@@ -139,6 +153,7 @@ internal static class BlacklistStore
     public static bool IsCardBannedForActive(string entryId)
     {
         if (string.IsNullOrEmpty(entryId)) return false;
+        entryId = CardEntry(entryId);
         lock (_gate) return _globalCards.Contains(entryId) || GetActiveCardSet().Contains(entryId);
     }
 
@@ -173,6 +188,7 @@ internal static class BlacklistStore
     public static bool ToggleCard(string entryId)
     {
         if (string.IsNullOrEmpty(entryId)) return false;
+        entryId = CardEntry(entryId);
         bool nowBanned;
         lock (_gate)
         {
@@ -205,6 +221,7 @@ internal static class BlacklistStore
     public static bool AddCard(string entryId)
     {
         if (string.IsNullOrEmpty(entryId)) return false;
+        entryId = CardEntry(entryId);
         bool added;
         lock (_gate) added = GetActiveCardSet().Add(entryId);
         if (added) SaveToDisk();
@@ -242,7 +259,7 @@ internal static class BlacklistStore
             var set = GetActiveCardSet();
             set.Clear();
             foreach (var id in ids ?? Enumerable.Empty<string>())
-                if (!string.IsNullOrEmpty(id)) set.Add(id);
+                if (!string.IsNullOrEmpty(id)) set.Add(CardEntry(id));
         }
         SaveToDisk();
     }
@@ -441,7 +458,7 @@ internal static class BlacklistStore
                     if (!string.IsNullOrEmpty(id.GetString())) _globalPotions.Add(id.GetString());
             if (globalEl.TryGetProperty("cards", out var cardsEl))
                 foreach (var id in cardsEl.EnumerateArray())
-                    if (!string.IsNullOrEmpty(id.GetString())) _globalCards.Add(id.GetString());
+                    if (!string.IsNullOrEmpty(id.GetString())) _globalCards.Add(CardEntry(id.GetString()));
         }
 
         if (root.TryGetProperty("perCharacter", out var perCharEl))
@@ -458,7 +475,7 @@ internal static class BlacklistStore
                             if (!string.IsNullOrEmpty(id.GetString())) _perCharPotions[charId].Add(id.GetString());
                     if (charEl.TryGetProperty("cards", out var cardsEl))
                         foreach (var id in cardsEl.EnumerateArray())
-                            if (!string.IsNullOrEmpty(id.GetString())) _perCharCards[charId].Add(id.GetString());
+                            if (!string.IsNullOrEmpty(id.GetString())) _perCharCards[charId].Add(CardEntry(id.GetString()));
                 }
             }
         }
@@ -469,6 +486,10 @@ internal static class BlacklistStore
         if (root.TryGetProperty("blacklisted_relics", out var relicsEl))
             foreach (var id in relicsEl.EnumerateArray())
                 if (!string.IsNullOrEmpty(id.GetString())) _globalRelics.Add(id.GetString());
+
+        if (root.TryGetProperty("blacklisted_cards", out var cardsEl))
+            foreach (var id in cardsEl.EnumerateArray())
+                if (!string.IsNullOrEmpty(id.GetString())) _globalCards.Add(CardEntry(id.GetString()));
 
         if (root.TryGetProperty("blacklisted_potions", out var potionsEl))
             foreach (var id in potionsEl.EnumerateArray())
