@@ -1,0 +1,10 @@
+config_version=5
+[application]
+config/name="MerchantBlacklistNetworkTests"
+run/main_scene="res://NativePeer.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="MerchantBlacklistNetworkTests"
+[dotnet]
+project/assembly_name="MerchantBlacklist.NetworkTests"
+[rendering]
+renderer/rendering_method="gl_compatibility"

@@ -11,7 +11,7 @@ namespace MerchantBlacklist.Patches;
 /// - Postfix NMerchantRelic._Ready / NMerchantPotion._Ready；
 /// - 在 ConnectSignals 之后给 _hitbox.MousePressed 再挂一个监听；
 /// - 仅识别 Right + Pressed，加入黑名单 → 立即 ApplyToInventory 重抽。
-/// 不消耗事件，不影响左键购买流程；纯本机库存过滤，联机安全。
+/// 不消耗事件，不影响左键购买流程；替换后的联机购买由具体商品同步适配处理。
 /// </summary>
 [HarmonyPatch]
 internal static class ShopRightClickBanRelicPatch
@@ -212,45 +212,10 @@ internal static class ShopRightClickBanShared
             if (inventory == null) return;
 
             InventoryFilter.ApplyToInventory(inventory);
-            NotifyEntriesUpdated(inventory);
         }
         catch (Exception ex)
         {
             MerchantBlacklistLog.Warn($"ReapplyHostInventory failed: {ex.Message}");
-        }
-    }
-
-    private static void NotifyEntriesUpdated(object inventory)
-    {
-        try
-        {
-            var t = inventory.GetType();
-            var relicEntriesProp = t.GetProperty("RelicEntries");
-            var potionEntriesProp = t.GetProperty("PotionEntries");
-            BroadcastEntryUpdate(relicEntriesProp?.GetValue(inventory));
-            BroadcastEntryUpdate(potionEntriesProp?.GetValue(inventory));
-        }
-        catch (Exception ex)
-        {
-            MerchantBlacklistLog.Warn($"NotifyEntriesUpdated failed: {ex.Message}");
-        }
-    }
-
-    private static void BroadcastEntryUpdate(object entries)
-    {
-        if (entries is not System.Collections.IEnumerable list) return;
-        foreach (var entry in list)
-        {
-            if (entry == null) continue;
-            try
-            {
-                var m = entry.GetType().GetMethod("OnMerchantInventoryUpdated", BindingFlags.Public | BindingFlags.Instance);
-                m?.Invoke(entry, null);
-            }
-            catch
-            {
-                // 单个 entry 触发失败不影响其他。
-            }
         }
     }
 

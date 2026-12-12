@@ -1,10 +1,10 @@
 {
   "id": "MerchantBlacklist",
   "pck_name": "MerchantBlacklist",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "name": "商店黑名单 / Merchant Blacklist",
   "author": "@Bilibili我叫煎包",
-  "description": "【适配 STS2 0.107】在本机商店生成时过滤被拉黑的遗物、药水与卡牌（普通商人 + 先古商人）。仅过滤本地玩家自己的商店库存，不影响宝箱/精英/Boss/事件奖励，不发任何网络消息，对端零感知。单机/主机/客机三种模式下均生效（每个 peer 各自本地 RNG 生成商店，购买消息携带完整 model 不依赖 inventory 索引，本地过滤联机安全）。暂停菜单注入「商店黑名单」按钮（默认 F10 切换）、Shift+右键即时拉黑（修饰键可改），跟随客户端语言显示中/英文。\nCompatible with STS2 0.107. Filters blacklisted relics, potions, and cards out of the local player's merchant inventory (normal + ancient merchant). Local-only view filtering; never touches elite/boss/chest/event rewards; sends no network messages. Active in singleplayer / host / client peers (each peer rolls its own shop with the same RNG seed; purchase messages carry the full model rather than an inventory index, so local filtering is multiplayer-safe). Adds a 'Shop Blacklist' button to the pause menu (default F10), Shift+RightClick to ban inside the shop (modifier configurable), and follows client language for ZH/EN UI.",
+  "description": "商店黑名单：过滤本地普通商店中的遗物、药水和卡牌，支持全局与角色配置、F10 面板及 Shift+右键即时拉黑。兼容游戏 0.107.1、0.111.0 和 0.113.0；0.113.0 支持主机或客机单端安装，通过原生结果通道同步实际商品和扣金。未安装端历史可能留下额外未购买／获得记录，支出显示为金币损失。Blitz 六选三服务不在过滤范围。\nMerchant blacklist for local normal shops: relics, potions and cards, global/per-character settings, F10 panel and Shift+right-click ban. Compatible with 0.107.1, 0.111.0 and 0.113.0. On 0.113.0 only the host or client using the mod needs to install it; concrete items and gold are synchronized through native messages. Unmodded peers may retain extra unpurchased/obtained history and record payment as gold lost. Blitz services are excluded.",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": false,

@@ -1,0 +1,13 @@
+config_version=5
+[application]
+config/name="MerchantBlacklistLoaderTests"
+run/main_scene="res://PackageRunner.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="MerchantBlacklistLoaderTests"
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+[dotnet]
+project/assembly_name="MerchantBlacklist.LoaderTests"
+[rendering]
+renderer/rendering_method="gl_compatibility"

@@ -2,6 +2,7 @@ using Godot;
 using HarmonyLib;
 using System;
 using System.Reflection;
+using System.Linq;
 using MerchantBlacklist.Core;
 using MerchantBlacklist.UI;
 
@@ -15,6 +16,10 @@ public static class MerchantBlacklistMod
     private static bool _initialized;
     private static bool _patched;
     private static BlacklistInputNode _input;
+
+    // Invoked by the version loader. The initialization patch keeps settings/UI
+    // setup deferred until ModManager has finished loading optional integrations.
+    public static void Initialize() => ApplyHarmonyPatches();
 
     internal static void EnsureInitialized()
     {
@@ -49,6 +54,16 @@ public static class MerchantBlacklistMod
 
         try
         {
+            // DLL-only mods are already patched by the game's fallback loader.
+            // The delayed initialization path must not install a second copy.
+            var target = AccessTools.TypeByName("MegaCrit.Sts2.Core.Entities.Merchant.MerchantInventory")
+                ?.GetMethod("CreateForNormalMerchant", BindingFlags.Public | BindingFlags.Static);
+            if (target != null && Harmony.GetPatchInfo(target)?.Postfixes.Any(p =>
+                p.PatchMethod.DeclaringType?.Assembly == Assembly.GetExecutingAssembly()) == true)
+            {
+                _patched = true;
+                return;
+            }
             var harmony = new Harmony(HarmonyId);
             harmony.PatchAll(Assembly.GetExecutingAssembly());
             _patched = true;

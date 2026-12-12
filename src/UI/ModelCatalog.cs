@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -36,7 +37,7 @@ internal static class ModelCatalog
         private string _description;
 
         /// <summary>解析后的卡牌描述文本（首次访问才解析）。</summary>
-        public string Description => _description ??= (ResolveLocText(DescriptionLoc) ?? string.Empty);
+        public string Description => _description ??= ResolveCardDescription(RawModel);
     }
 
     private static List<Entry> _relics;
@@ -348,6 +349,25 @@ internal static class ModelCatalog
             // 本地化失败不阻塞 UI；调用方自行回退到 entry id。
         }
         return null;
+    }
+
+    private static string ResolveCardDescription(object model)
+    {
+        if (model == null) return string.Empty;
+        try
+        {
+            // Native previews bind dynamic variables and contextual arguments before
+            // formatting. Formatting CardModel.Description directly logs errors.
+            var method = model.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Single(m => m.Name == "GetDescriptionForPile" && m.GetParameters().Length == 2);
+            var pile = Enum.Parse(method.GetParameters()[0].ParameterType, "None");
+            return method.Invoke(model, new[] { pile, null }) as string ?? string.Empty;
+        }
+        catch (Exception ex)
+        {
+            MerchantBlacklistLog.Warn("Card description unavailable: " + ex.GetBaseException().Message);
+            return string.Empty;
+        }
     }
 
     private static int RarityOrderRelic(string rarity) => rarity switch

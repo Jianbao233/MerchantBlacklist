@@ -359,12 +359,12 @@ public partial class BlacklistPanel : CanvasLayer
         _ => BlacklistStore.IsCardBannedInActive(id),
     };
 
-    /** 生效的 ban（全局 ∪ 当前角色） */
+    /** 面板所选层生效的 ban（全局 ∪ 选中的角色层） */
     private static bool _ActiveBanned(Kind kind, string id) => kind switch
     {
-        Kind.Relic => BlacklistStore.IsRelicBanned(id),
-        Kind.Potion => BlacklistStore.IsPotionBanned(id),
-        _ => BlacklistStore.IsCardBanned(id),
+        Kind.Relic => BlacklistStore.IsRelicBannedForActive(id),
+        Kind.Potion => BlacklistStore.IsPotionBannedForActive(id),
+        _ => BlacklistStore.IsCardBannedForActive(id),
     };
 
     private static bool _IsInherited(Kind kind, string id) =>
@@ -1211,6 +1211,9 @@ public partial class BlacklistPanel : CanvasLayer
             _pendingBuildSteps.Dequeue()();
             n++;
         }
+        // The first paint hides groups whose queued cells are not attached yet.
+        // Repaint after attachment so normal asynchronous opening reveals them.
+        _PaintGrids();
         if (_pendingBuildSteps.Count > 0) _buildTimer.Start();
     }
 
@@ -1828,8 +1831,15 @@ public partial class BlacklistPanel : CanvasLayer
             _descResolved++;
             done++;
         }
+        // Virtual rows keep their model binding while visible. Updating the
+        // window alone does not rebind them, so publish resolved text directly.
+        foreach (var pair in _assigned)
+        {
+            if (!pair.Key.IsHeader && pair.Value.Desc != null
+                && _descCache.TryGetValue(pair.Key.Card.Id, out var text))
+                pair.Value.Desc.Text = text;
+        }
         if (_descQueue.Count > 0) _descTimer?.Start();
-        else _UpdateCardWindow();     // 队列排空后刷新一次，把 "…" 换成正文
     }
 
     /// <summary>
@@ -1839,6 +1849,8 @@ public partial class BlacklistPanel : CanvasLayer
     private static string _ToPlainText(string text)
     {
         if (string.IsNullOrEmpty(text)) return string.Empty;
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text, @"\[img(?:[^\]]*)\].*?\[/img\]", "●");
         text = System.Text.RegularExpressions.Regex.Replace(
             text, @"\[/?[A-Za-z_][A-Za-z0-9_]*(?::[^\]]*)?\]", string.Empty);
         text = System.Text.RegularExpressions.Regex.Replace(
@@ -2071,6 +2083,7 @@ public partial class BlacklistPanel : CanvasLayer
         {
             bool inView = kind == Kind.Card ? _CardMatches(e) : _GridMatches(e);
             if (!inView) continue;
+            if (ban && _IsInherited(kind, e.Id)) continue;
             bool now = _OwnBanned(kind, e.Id);
             if (ban == now) continue;
             switch (kind)
@@ -2101,9 +2114,13 @@ public partial class BlacklistPanel : CanvasLayer
     {
         var kind = _CurrentKind();
         var layer = _LayerKey();
-        var ids = new List<string>();
-        var items = kind == Kind.Relic ? _relics : kind == Kind.Potion ? _potions : _cards;
-        foreach (var e in items) if (_OwnBanned(kind, e.Id)) ids.Add(e.Id);
+        // Preserve every stored ID, including entries from temporarily absent mods.
+        var ids = new List<string>(kind switch
+        {
+            Kind.Relic => BlacklistStore.SnapshotRelics(),
+            Kind.Potion => BlacklistStore.SnapshotPotions(),
+            _ => BlacklistStore.SnapshotCards(),
+        });
         if (ids.Count == 0) { _Toast(_Loc("当前层这一栏本来就是空的", "Already empty")); return; }
 
         _confirmText.Text = _Loc(

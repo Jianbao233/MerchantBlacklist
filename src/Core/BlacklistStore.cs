@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 namespace MerchantBlacklist.Core;
 
 /// <summary>
-/// 黑名单持久化存储（v0.3.0 三层结构（遗物 + 药水 + 卡牌））：全局 + 5 角色两层扁平列表。
+/// 黑名单持久化存储（v0.3.0 三层结构（遗物 + 药水 + 卡牌））：全局 + 角色两层扁平列表。
 /// 路径：%APPDATA%\SlayTheSpire2\mods_settings\MerchantBlacklist.json
 ///
 /// IsRelicBanned(id) = GlobalRelics.Contains(id) ∪ CurrentCharacterRelics.Contains(id)
@@ -96,17 +96,14 @@ internal static class BlacklistStore
 
     /// <summary>
     /// 当前 ActiveCategory 层是否 ban 了该遗物。
-    /// 当 ActiveCategory 是角色层时，也显示全局已 ban 的（全局 ∪ 当前角色层）。
+    /// 只查询当前层自己的数据，不能把继承的全局数据用于编辑或撤销。
     /// </summary>
     public static bool IsRelicBannedInActive(string entryId)
     {
         if (string.IsNullOrEmpty(entryId)) return false;
         lock (_gate)
         {
-            if (GetActiveRelicSet().Contains(entryId)) return true;
-            // 角色层视图下，全局 ban 的也显示为 banned
-            if (ActiveCategory != "GLOBAL" && _globalRelics.Contains(entryId)) return true;
-            return false;
+            return GetActiveRelicSet().Contains(entryId);
         }
     }
 
@@ -115,9 +112,7 @@ internal static class BlacklistStore
         if (string.IsNullOrEmpty(entryId)) return false;
         lock (_gate)
         {
-            if (GetActivePotionSet().Contains(entryId)) return true;
-            if (ActiveCategory != "GLOBAL" && _globalPotions.Contains(entryId)) return true;
-            return false;
+            return GetActivePotionSet().Contains(entryId);
         }
     }
 
@@ -126,10 +121,25 @@ internal static class BlacklistStore
         if (string.IsNullOrEmpty(entryId)) return false;
         lock (_gate)
         {
-            if (GetActiveCardSet().Contains(entryId)) return true;
-            if (ActiveCategory != "GLOBAL" && _globalCards.Contains(entryId)) return true;
-            return false;
+            return GetActiveCardSet().Contains(entryId);
         }
+    }
+
+    // 面板按当前选择的角色显示，不使用本局实际角色的过滤查询。
+    public static bool IsRelicBannedForActive(string entryId)
+    {
+        if (string.IsNullOrEmpty(entryId)) return false;
+        lock (_gate) return _globalRelics.Contains(entryId) || GetActiveRelicSet().Contains(entryId);
+    }
+    public static bool IsPotionBannedForActive(string entryId)
+    {
+        if (string.IsNullOrEmpty(entryId)) return false;
+        lock (_gate) return _globalPotions.Contains(entryId) || GetActivePotionSet().Contains(entryId);
+    }
+    public static bool IsCardBannedForActive(string entryId)
+    {
+        if (string.IsNullOrEmpty(entryId)) return false;
+        lock (_gate) return _globalCards.Contains(entryId) || GetActiveCardSet().Contains(entryId);
     }
 
     public static bool ToggleRelic(string entryId)
@@ -353,8 +363,10 @@ internal static class BlacklistStore
 
     private static string GetSettingsPath()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var dir = Path.Combine(appData, "SlayTheSpire2", "mods_settings");
+        var gameData = Environment.GetEnvironmentVariable("SLAY_THE_SPIRE2_APPDATA");
+        if (string.IsNullOrWhiteSpace(gameData))
+            gameData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SlayTheSpire2");
+        var dir = Path.Combine(gameData, "mods_settings");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, "MerchantBlacklist.json");
     }

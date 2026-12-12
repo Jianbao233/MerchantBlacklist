@@ -10,7 +10,7 @@ namespace MerchantBlacklist.Core;
 internal static class CharacterDetector
 {
     public static readonly string[] KnownCharacters =
-        { "IRONCLAD", "SILENT", "DEFECT", "NECROBINDER", "REGENT" };
+        { "IRONCLAD", "SILENT", "DEFECT", "NECROBINDER", "REGENT", "FOOL" };
 
     private static Type _runManagerType;
     private static Type _localContextType;
@@ -155,6 +155,7 @@ internal static class CharacterDetector
             "DEFECT" => "故障机器人",
             "NECROBINDER" => "亡灵契约师",
             "REGENT" => "储君",
+            "FOOL" => "愚人",
             _ => charId,
         };
     }

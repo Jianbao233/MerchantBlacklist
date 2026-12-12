@@ -6,4 +6,4 @@ config/name="MerchantBlacklist"
 config/features=PackedStringArray("4.5", "C#")
 
 [dotnet]
-project/assembly_name="MerchantBlacklist"
+project/assembly_name="MerchantBlacklist.Impl"

@@ -1,164 +1,102 @@
 # MerchantBlacklist / 商店黑名单
 
-> Slay the Spire 2 mod — local-only merchant inventory blacklist for relics, potions & cards.
-> 本机商店遗物 / 药水 / 卡牌黑名单过滤器。
+本地普通商店的遗物、药水、卡牌黑名单。当前源码版本 **0.3.1**。
 
-**Compatible with STS2 0.107.1 and newer**（已在 0.107.1 与 0.111.0 上核实 API 兼容）· **MIT License** · `affects_gameplay = false`
+2026-11-14：0.3.1 自动版本分发包已更新至既有公开工坊条目 `3747498557`；中英文说明、线上包体大小和公开状态已回读核对。验证范围与已知限制见 `docs/VALIDATION.md`。
 
----
+支持游戏 **0.107.1、0.111.0、0.113.0**。统一包体内的版本启动器自动选择对应目录，无需玩家手动换包；三个目录复用同一份反射兼容实现。无硬依赖，RitsuLib / ModConfig 为可选集成；`affects_gameplay = false`。
+
+## 功能
+
+- 进入自己的普通商店后，把命中黑名单的商品替换为可用候选；没有可用候选时保留原商品。
+- 遗物只从已解锁的本角色、共享及合适的扩展池选择，保持原槽位稀有度，排除已持有及同店重复遗物；不额外消耗遗物抓袋。
+- 全局黑名单与角色黑名单叠加，包含愚人角色分类。
+- 默认 `F10` 或暂停菜单的「商店黑名单」打开设置；面板跟随客户端语言显示中文或英文。
+- 商店内默认 `Shift + 右键` 拉黑商品并立即重新过滤，修饰键可在可选设置集成中调整。
+- 卡牌保留原生类型、稀有度、升级与促销规则。新版购买后的补货会再次过滤，售罄槽位不会被黑名单功能重新填满。
+- 只处理本地玩家的库存，不过滤队友库存，也不修改战斗、宝箱、事件或卡牌奖励。Blitz 六选三服务不在过滤范围。
+
+## 联机及历史记录
+
+0.113.0 中支持主机或客机单端安装。库存替换使用独立随机状态，不推进原生玩家随机流。对本地已经替换过的普通商品，本地继续执行原生购买，网络改为发送实际商品和费用；没有发生替换的商店、单机和删卡继续使用原生购买入口。
+
+**未安装端的历史可能留下异常痕迹**：原始商品仍显示未购买，替换后购入的商品另记为获得，支出显示为金币损失。仅安装端的正常购买记录不能代表双方历史相同。此版本接受并保留这项限制。
+
+购买后触发的完整玩家字段依赖正常过图同步收敛。商店内尚未同步时，未安装端的存钱罐已购物标记等字段可能暂时不同。客机单端安装时，商店内断线重连实测会使该标记从主机的旧状态恢复；物品与金币一致不代表完整字段无损。过图后的底层重连数据恢复已通过后台检查，不等同于正常菜单续档或重连后完整游玩验收。
+
+购买期间拒绝重抽；过图同步和战斗期间拒绝新版适配操作。发送发生异常时停止本库存的后续适配购买和重抽，避免重复发货或扣费，不承诺已经回滚双方状态。
+
+与 **RefreshShop 0.3.4** 合用时：首次刷新之前由黑名单处理替换商品购买，RefreshShop 刷新之后由其购买桥接接管，避免发送两份结果。两者不互为必需前置。
+
+## 安装及配置
+
+把发布包中的整个 `MerchantBlacklist/` 文件夹放入游戏的 `mods/`，启用后重启游戏。必须保留 `bin/`，不能只复制根目录 DLL。不要同时保留多份同 ID 包体。
+
+```text
+mods/MerchantBlacklist/
+  MerchantBlacklist.dll              # 自动分发启动器
+  mod_manifest.json                  # 统一版本 0.3.1，最低游戏版本 0.107.1
+  bin/g0.107.1/MerchantBlacklist.Impl.dll
+  bin/g0.111.0/MerchantBlacklist.Impl.dll
+  bin/g0.113.0/MerchantBlacklist.Impl.dll
+```
+
+启动器优先精确匹配游戏版本；没有精确目录时选择不高于游戏版本的最高目录，低于最低支持版本时拒绝加载。版本无法识别时沿用共享启动器的最新目录回退策略，不代表尚未测试的新游戏版本已经兼容。
+
+配置默认位于 `%APPDATA%/SlayTheSpire2/mods_settings/MerchantBlacklist.json`；设置了游戏的 `SLAY_THE_SPIRE2_APPDATA` 隔离目录时，黑名单配置跟随该目录。旧配置格式继续迁移，全局和已有角色数据保留。
+
+## 构建及验证
+
+```powershell
+# 默认只构建 .publish/package/MerchantBlacklist
+.\build.ps1 -Configuration Release
+
+# 准备待发布目录 torelease/MerchantBlacklist，备份旧平铺 staging
+.\build.ps1 -Stage
+
+# 明确需要部署到本机游戏时
+.\build.ps1 -Configuration Release -Deploy
+
+# 分发选择与损坏/缺失包体诊断
+.\test-package.ps1
+
+# 四个 SDK 构建（三个版本）的真实启动器、初始化、过滤和面板回归
+.\test-loader.ps1
+
+# 临时安装目录：升级失败回滚、平铺迁移、新装和配置保留
+.\test-deploy.ps1
+
+# 当前安装游戏的原生过滤及购买边界回归
+.\test.ps1
+
+# 旧 SDK 原生过滤回归，复用当前资源包
+.\test.ps1 -LegacyApi -GameDataDir 'D:\A-Developing\tools\sts2_sdk_by_version\v0.111.0+build24724944'
+.\test.ps1 -LegacyApi -GameDataDir 'D:\A-Developing\tools\sts2_sdk_by_version\v0.107.1'
+
+# 原生 ENet 双进程，分别覆盖主机单装与客机单装
+.\test-network.ps1 -Courier -Effects -CombatRound -Fool
+.\test-network.ps1 -CombinedRefresh -Courier -Effects -CombatRound -Fool
+.\test-network.ps1 -CombinedRefresh -ReverseLoadOrder -Courier -Effects -CombatRound -Fool
+
+# 隔离磁盘保存/加载、原生续档初始化、再次购买、战斗和重连数据检查
+.\test-network.ps1 -DiskResume -Rejoin -Courier -Effects -CombatRound -Fool
+.\test-network.ps1 -BothInstalled -DiskResume -Rejoin -Courier -Effects -CombatRound -Fool
+# 上述两条也可叠加 -CombinedRefresh，以及 -ReverseLoadOrder
+
+# 商店内重连仅为诊断：必须检查 completeOwnerStatePreserved，不能只看 pass
+.\test-network.ps1 -Fool -RejoinInShop
+```
+
+测试使用隔离数据，不覆盖正式存档。`test-loader.ps1` 从实际包体入口加载实现，等待自然延迟初始化，并检查 Godot 回调与面板；`test-network.ps1` 的已安装端同样通过包内启动器加载。旧 SDK 测试复用当前资源包，不代表旧版完整画面验收。磁盘恢复回归覆盖重新初始化后进入新商店并继续购买和战斗，不包含菜单加载大厅交互或恢复原商店的逐槽库存。验证范围及限制见 `docs/VALIDATION.md`。`.publish/`、`torelease/` 和 `release/` 仅作本地构建快照及归档，不提交。
 
 ## English
 
-### What it does
+Blacklist relics, potions and cards in your own normal merchant inventory. Supports game 0.107.1, 0.111.0 and 0.113.0 with one package and an automatic version loader. Install the entire MerchantBlacklist folder, including bin. All three version directories currently share the same reflection-based implementation. Press F10, use the pause menu, or Shift + right-click a shop item. RitsuLib and ModConfig are optional.
 
-Filters blacklisted relics, potions and cards out of **the local player's** merchant
-inventory (normal merchant + ancient merchant).
+Host-only and client-only installation are supported on 0.113.0 by retaining native local purchases and transmitting concrete items and gold through native messages. Replacement generation preserves vanilla RNG state and does not consume the relic grab bag. Remote inventories are never filtered. Sold slots remain empty; unavailable replacements keep the original item. Blitz services and non-merchant rewards are excluded.
 
-- View-only, local-only filter — never modifies world state.
-- Never touches elite / boss / chest / event rewards, nor **card rewards**.
-- Sends no network messages, the other player sees nothing.
-- Multiplayer-safe: purchase/obtain messages carry the **full model**, not an inventory index,
-  so filtering locally cannot desync the other players.
+**History on an unmodded peer can reveal differences:** original stock may appear unpurchased, acquired replacements appear as additional obtained items, and spending appears as gold lost. Purchase-hook fields converge through the normal room-transition player synchronization, rather than immediately in the merchant. In-shop reconnection with client-only installation can restore stale purchase-hook fields from the host, including Maw Bank's purchase flag. These are known limitations.
 
-### Features
+Compatible with RefreshShop 0.3.4 before and after its first refresh, without duplicate purchase-result messages. Automated tests use the native game assemblies and two separate headless ENet peers; they do not establish remote Steam-session, normal-menu resume or full-run acceptance.
 
-- **Pause menu entry** — adds a "Shop Blacklist" button to the pause menu, right
-  under "Settings". Clones the native pause-menu button so the visuals match
-  the rest of the menu.
-- **Native compendium-style panel** — relics and potions are rendered via the
-  game's own `NRelic` / `NPotion` widgets, so hover tooltips and shaders work
-  exactly like the in-game compendium. Each rarity group has *Allow all* /
-  *Ban all* shortcuts.
-- **Cards tab** — bans cards sold by the merchant. Cards are listed as text rows
-  (name / cost / type / rarity / id); hovering a row shows a card preview.
-- **Two layers: global + per-character** — a global ban list applies to every
-  character, and each character has its own list on top of it.
-- **Right-click to ban inside the shop** — at any merchant, hold the modifier
-  (default `Shift`) and right-click a relic, potion or card in stock to ban it.
-  The slot is hidden immediately.
-- **Default hotkey: `F10`** — toggles the panel.
-- **Localized UI** — follows the client language: Chinese (any `zh*` variant; the
-  panel text is Simplified) or English. The settings entries additionally ship a
-  Traditional Chinese variant.
-
-### Optional integrations
-
-Neither is required — without them the `F10` hotkey still works through a built-in
-fallback listener.
-
-- **[STS2-RitsuLib](https://github.com/CursedStudio/STS2-RitsuLib)** — adds a settings
-  page and routes the hotkey through its runtime router (blocks the key while typing
-  in text fields or using the dev console).
-- **[ModConfig](https://github.com/CursedStudio/ModConfig)** — exposes the hotkey for
-  rebinding in its own panel.
-
-### Install
-
-1. No hard dependencies. Optionally install STS2-RitsuLib and/or ModConfig (see above).
-2. Unpack the release zip into:
-   ```
-   <Steam>/steamapps/common/Slay the Spire 2/mods/MerchantBlacklist/
-   ```
-   The folder should directly contain `MerchantBlacklist.dll` and `mod_manifest.json`.
-3. Launch the game and enable the mod from the mod list.
-
-### Usage
-
-| Action | Where |
-| --- | --- |
-| Open / close the blacklist panel | Pause menu → "Shop Blacklist", or press `F10` |
-| Ban a relic / potion | Click its icon in the panel, **or** hold the modifier and right-click it in any merchant |
-| Ban a card | Open the **Cards** tab and click a row, **or** hold the modifier and right-click it in the merchant |
-| Unban | Click it again in the panel |
-| Allow / ban a whole rarity group | Use the *Allow all* / *Ban all* buttons in each group |
-| Switch between the global and a character list | The buttons at the top of the panel |
-| Change the right-click modifier | RitsuLib settings page (or the ModConfig panel) |
-
-### Build from source
-
-```powershell
-# Debug build + deploy to your local mods folder
-.\build.ps1 -Configuration Debug
-
-# Release build (writes torelease/ snapshot)
-.\build.ps1 -Configuration Release
-```
-
-`torelease/` and `release/` are local-only and never committed.
-
----
-
-## 简体中文
-
-### 功能简述
-
-仅在 **本机玩家自己的商店**（普通商人 + 先古商人）库存生成时，把已拉黑的遗物、
-药水和卡牌筛掉。
-
-- 纯视图过滤，不改世界状态。
-- 不影响精英 / Boss / 宝箱 / 事件奖励，也**不影响卡牌奖励**。
-- 不发任何网络消息，对端零感知，联机安全：购买 / 获得消息携带的是**完整 model**
-  而不是库存索引，所以本地过滤不会让对端错位。
-
-### 特性
-
-- **暂停菜单入口**：在「设置」按钮正下方注入「商店黑名单」按钮，复用原生
-  Material，外观与暂停菜单一致。
-- **原生百科风面板**：遗物 / 药水使用游戏自己的 `NRelic` / `NPotion` 组件渲染，
-  悬浮 tooltip、shader 高亮与百科一致。每个稀有度组带「全启用 / 全 ban」快捷按钮。
-- **卡牌页签**：可拉黑商人出售的卡牌。卡牌以文字列表呈现（名称 / 费用 / 类型 /
-  稀有度 / ID），鼠标悬停显示卡牌预览。
-- **全局 + 角色两层**：全局黑名单对所有角色生效，每个角色另有自己的一层叠加在上面。
-- **商店内右键即时拉黑**：在商人界面按住修饰键（默认 `Shift`）右键点击遗物 /
-  药水 / 卡牌即可拉黑，对应槽位立即隐藏。
-- **默认热键 `F10`**：切换面板。
-- **跟随客户端语言**：中文（任意 `zh*` 变体，面板文案为简体）或 English；
-  设置项另有繁体变体。
-
-### 可选集成
-
-两者都不是必需的 —— 不装也能用，`F10` 会走内置的保底轮询通道。
-
-- **[STS2-RitsuLib](https://github.com/CursedStudio/STS2-RitsuLib)**：提供设置页，并把热键接入
-  它的运行时路由器（在文本框输入或开发控制台时自动屏蔽该键）。
-- **[ModConfig](https://github.com/CursedStudio/ModConfig)**：在它自己的面板里暴露热键供改键。
-
-### 安装
-
-1. 无硬依赖。可选安装 STS2-RitsuLib 和 / 或 ModConfig（见上）。
-2. 把发布包解压到：
-   ```
-   <Steam>/steamapps/common/Slay the Spire 2/mods/MerchantBlacklist/
-   ```
-   该目录下应直接包含 `MerchantBlacklist.dll` 和 `mod_manifest.json`。
-3. 启动游戏，在 mod 列表里启用即可。
-
-### 使用方式
-
-| 操作 | 位置 |
-| --- | --- |
-| 打开 / 关闭黑名单面板 | 暂停菜单 →「商店黑名单」，或按 `F10` |
-| 拉黑遗物 / 药水 | 在面板里点击它，**或**在商人界面按住修饰键右键点击 |
-| 拉黑卡牌 | 打开**卡牌**页签点击对应行，**或**在商人界面按住修饰键右键点击 |
-| 取消拉黑 | 在面板里再次点击它 |
-| 整组启用 / 拉黑 | 每个稀有度组里有「全启用 / 全 ban」按钮 |
-| 切换全局 / 角色列表 | 面板顶部的按钮与下拉框 |
-| 改右键修饰键 | RitsuLib 设置页（或 ModConfig 面板） |
-
-### 从源码构建
-
-```powershell
-# Debug 构建并部署到本机 mods 目录
-.\build.ps1 -Configuration Debug
-
-# Release 构建（同时写入 torelease/ 快照）
-.\build.ps1 -Configuration Release
-```
-
-`torelease/` 和 `release/` 仅本地保留，不会进 Git。
-
----
-
-## License
-
-MIT — see [LICENSE](./LICENSE).
+MIT License.
