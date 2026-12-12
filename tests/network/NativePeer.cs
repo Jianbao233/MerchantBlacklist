@@ -58,6 +58,11 @@ public partial class NativePeer : Node
         potions = p.Potions.Select(p => p?.Id.Entry).ToArray(),
         hp = p.Creature.CurrentHp, maxHp = p.Creature.MaxHp, p.ExtraFields.CardShopRemovalsUsed
     });
+    private static string Stock(MerchantInventory inventory) => string.Join(";", inventory.AllEntries.Select(e => e.IsStocked ? e switch {
+        MerchantCardEntry card => card.CreationResult.Card.Id + ":" + card.Cost,
+        MerchantRelicEntry relic => relic.Model.Id + ":" + relic.Cost,
+        MerchantPotionEntry potion => potion.Model.Id + ":" + potion.Cost,
+        _ => e.Cost.ToString() } : "empty"));
     private object ModCall(string type, string method, params object[] args) =>
         _mod.GetType("MerchantBlacklist.Core." + type).GetMethod(method, Flags).Invoke(null, args);
     private void Check(bool condition, string message) { _assertions++; if (!condition) throw new Exception(message); }
@@ -157,7 +162,7 @@ public partial class NativePeer : Node
 
             MessageTypes.Initialize();
             ActionTypes.Initialize();
-            var version = new PeerVersionInfo { version = "0.113.0", idDatabaseHash = ModelIdSerializationCache.Hash,
+            var version = new PeerVersionInfo { version = Environment.GetEnvironmentVariable("MERCHANTBLACKLIST_PEER_VERSION"), idDatabaseHash = ModelIdSerializationCache.Hash,
                 gameplayAffectingMods = new(), otherMods = _mod == null ? new() : new() { "MerchantBlacklist" } };
             ushort port = ushort.Parse(Environment.GetEnvironmentVariable("MERCHANTBLACKLIST_PEER_PORT"));
             if (host)
@@ -207,7 +212,8 @@ public partial class NativePeer : Node
                     Check(await rewards.SelectLocalReward(reward), "native reward selection after relic acquisition");
                 }
             };
-            using var merchant = new MerchantSynchronizer(_net, run, buffer);
+            bool voteProtection = Environment.GetEnvironmentVariable("MERCHANTBLACKLIST_PEER_VOTE_PROTECTION") == "True";
+            using var merchant = CreateMerchant(run, buffer, voteProtection);
             Set(RunManager.Instance, "MerchantSynchronizer", merchant);
             merchant.OnMerchantEntered();
             var inv1 = merchant.GetInventoryFor(p1);
@@ -221,11 +227,7 @@ public partial class NativePeer : Node
             buffer.OnLocationChanged(run.RunLocation);
             var untouched = Snapshot(other);
             var inventory = installedHost ? inv1 : inv2;
-            var originalStock = string.Join(";", inventory.AllEntries.Select(e => e.IsStocked ? e switch {
-                MerchantCardEntry card => card.CreationResult.Card.Id + ":" + card.Cost,
-                MerchantRelicEntry relic => relic.Model.Id + ":" + relic.Cost,
-                MerchantPotionEntry potion => potion.Model.Id + ":" + potion.Cost,
-                _ => e.Cost.ToString() } : "empty"));
+            var originalStock = Stock(inventory);
             Publish(_role + "-original-stock", originalStock);
             var foreignIds = other.Character.RelicPool.GetUnlockedRelics(active.UnlockState)
                 .Select(relic => relic.Id).Except(active.Character.RelicPool.GetUnlockedRelics(active.UnlockState).Select(relic => relic.Id)).ToHashSet();
@@ -233,6 +235,12 @@ public partial class NativePeer : Node
             Publish(_role + "-ready", "ready");
             await Until(() => File.Exists(Path.Combine(_dir, host ? "client-ready" : "host-ready")), "receiver readiness");
             Check(originalStock == await ReadPublished(host ? "client-original-stock" : "host-original-stock"), "original inventories identical across peers");
+            if (voteProtection)
+            {
+                await TestVoteProtection(merchant, inventory, active, other, isBuyer, bothInstalled);
+                Write(true, null);
+                return;
+            }
             for (int step = 0; step < (effects ? 11 : 4); step++)
             {
                 if (isBuyer)

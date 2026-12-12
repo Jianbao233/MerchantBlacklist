@@ -36,7 +36,7 @@ function Move-Item {
 $before = Snapshot $target
 $failure = $null
 try { & (Join-Path $root 'build.ps1') -Deploy -GameDir $game *> (Join-Path $output 'rollback.log') } catch { $failure = $_.Exception.Message }
-Check ($deploymentProbe.FailureInjected -and $failure -eq 'Injected package replacement failure') 'Commit failure was not injected or surfaced.'
+Check ($deploymentProbe.FailureInjected -and $failure -eq 'Injected package replacement failure') "Commit failure was not injected or surfaced. Original failure: $failure"
 Check ((Snapshot $target) -eq $before) 'Original flat package was not restored byte-for-byte.'
 Check (@(Get-ChildItem -LiteralPath (Join-Path $game 'mods') -Force -Directory -Filter '.MerchantBlacklist.*').Count -eq 0) 'Temporary swap directory remains after rollback.'
 & (Join-Path $root 'build.ps1') -Deploy -GameDir $game *> (Join-Path $output 'migration.log')

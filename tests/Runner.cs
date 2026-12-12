@@ -246,7 +246,11 @@ public partial class Runner : Node
         var buffer = new RunLocationTargetedMessageBuffer(net); buffer.OnLocationChanged(run.RunLocation);
         using var sync = new RewardSynchronizer(buffer, net, run, 11);
         GameApi.Set(RunManager.Instance, "RewardSynchronizer", sync);
-        using var merchant = new MerchantSynchronizer(net, run, buffer);
+        var votes = typeof(MapSelectionSynchronizer).GetMethod("HoldLocalVote") == null
+            ? null : new MapSelectionSynchronizer(net, null, run);
+        if (votes != null) GameApi.Set(RunManager.Instance, "MapSelectionSynchronizer", votes);
+        using var merchant = (MerchantSynchronizer)Activator.CreateInstance(typeof(MerchantSynchronizer),
+            votes == null ? new object[] { net, run, buffer } : new object[] { net, run, buffer, votes, null });
         GameApi.Set(RunManager.Instance, "MerchantSynchronizer", merchant);
         merchant.OnMerchantEntered();
         var inv = merchant.GetInventoryFor(player);
@@ -261,6 +265,42 @@ public partial class Runner : Node
         GameApi.Call(RunManager.Instance, "SetIsChangingRooms", true);
         Check(!await merchant.PurchaseLocalEntry(inv.CharacterCardEntries[0]) && net.Sent.Count == 0, "transition blocks purchase before any message");
         GameApi.Call(RunManager.Instance, "SetIsChangingRooms", false);
+        if (votes != null)
+        {
+            foreach (var reason in new[] { "disconnect", "transition", "inventory", "map" })
+            {
+                // Delay only the native acknowledgement. The actual HoldLocalVote,
+                // inventory lock and Harmony purchase path are still in use.
+                var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                GameApi.Write(votes, "_pendingWithdrawal", pending);
+                var before = Stock(inv);
+                int goldBefore = player.Gold, deckBefore = player.Deck.Cards.Count;
+                var attempted = merchant.PurchaseLocalEntry(inv.CharacterCardEntries[0]);
+                Check(!attempted.IsCompleted && (int)GameApi.Read(votes, "_localVoteHolds") == 1 && !inv.TryBeginPurchase(),
+                    reason + " starts with both locks held");
+                switch (reason)
+                {
+                    case "disconnect": net.IsConnected = false; break;
+                    case "transition": GameApi.Call(RunManager.Instance, "SetIsChangingRooms", true); break;
+                    case "inventory": GameApi.Call(merchant, "SetMerchantInventory", player, new MerchantInventory(player)); break;
+                    case "map": GameApi.Set(RunManager.Instance, "MapSelectionSynchronizer", new MapSelectionSynchronizer(net, null, run)); break;
+                }
+                Check(await Task.WhenAny(attempted, Task.Delay(1500)) == attempted && !await attempted, reason + " cancels a pending purchase");
+                Check(inv.TryBeginPurchase(), reason + " releases the purchase lock before acknowledgement");
+                inv.EndPurchase();
+                net.IsConnected = true;
+                GameApi.Call(RunManager.Instance, "SetIsChangingRooms", false);
+                GameApi.Call(merchant, "SetMerchantInventory", player, inv);
+                GameApi.Set(RunManager.Instance, "MapSelectionSynchronizer", votes);
+                GameApi.Call(votes, "ResolvePendingWithdrawal", true);
+                for (int i = 0; i < 60 && (int)GameApi.Read(votes, "_localVoteHolds") > 0; i++)
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Check((int)GameApi.Read(votes, "_localVoteHolds") == 0, reason + " releases late token");
+                Check(player.Gold == goldBefore && player.Deck.Cards.Count == deckBefore && Stock(inv) == before
+                    && net.Sent.Count == 0 && !MerchantPurchaseBridge.IsBlocked(inv), reason + " never delivers a late purchase");
+            }
+            _groups.Add("pending withdrawal: connection, transition, inventory or map replaced and delayed acknowledgement");
+        }
         Check(inv.TryBeginPurchase(), "native purchase lock acquired");
         var stock = Stock(inv); var gold = player.Gold;
         Check(!InventoryFilter.TryApply(inv) && Stock(inv) == stock, "filter blocked during purchase");
@@ -307,6 +347,19 @@ public partial class Runner : Node
         Check(!await merchant.PurchaseLocalEntry(secondShop.CharacterCardEntries[1]) && player.Gold == stoppedGold && net.Sent.Count == 1, "partial-send failure cannot duplicate further payment or delivery");
         Check(!InventoryFilter.TryApply(secondShop), "partial-send failure blocks reroll");
         net.FailAfterMessages = int.MaxValue;
+        if (votes != null)
+        {
+            Check((int)GameApi.Read(votes, "_localVoteHolds") == 0, "send failures release all vote holds");
+            Check(secondShop.TryBeginPurchase(), "send failures release native inventory lock");
+            secondShop.EndPurchase();
+            var stale = secondShop.CharacterCardEntries[1];
+            GameApi.Call(merchant, "BeforeLocalMerchantExited");
+            merchant.OnMerchantExited();
+            net.Sent.Clear();
+            Check(!await merchant.PurchaseLocalEntry(stale) && player.Gold == stoppedGold && net.Sent.Count == 0,
+                "stale click after inventory clear safely takes native refusal");
+            _groups.Add("vote release after transport errors and stale entry after merchant exit");
+        }
         _groups.Add("actual patched purchase: lock, gold, space, once-only send, sold slots, Blitz, transport failure");
         _groups.Add("second shop state isolation, disconnect guard and failure after first message");
     }

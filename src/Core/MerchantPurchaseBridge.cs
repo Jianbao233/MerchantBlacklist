@@ -37,9 +37,12 @@ internal static class MerchantPurchaseBridge
 
     internal static bool Handles(object synchronizer, object entry, out object inventory)
     {
+        inventory = null;
+        var manager = GameApi.RunManager;
+        if ((bool)GameApi.Get(manager, "IsSingleplayerOrFakeMultiplayer") || MerchantVoteGuard.IsLeaving(manager))
+            return false;
         inventory = GameApi.Call(synchronizer, "GetInventoryFor", GameApi.Get(entry, "Player"));
-        return !((bool)GameApi.Get(GameApi.RunManager, "IsSingleplayerOrFakeMultiplayer"))
-            && GameApi.IsLocal(GameApi.Player(inventory)) && For(inventory).Changed
+        return GameApi.IsLocal(GameApi.Player(inventory)) && For(inventory).Changed
             && !RefreshShopHandles(inventory)
             && entry.GetType().Name is "MerchantCardEntry" or "MerchantRelicEntry" or "MerchantPotionEntry";
     }
@@ -49,6 +52,7 @@ internal static class MerchantPurchaseBridge
         if (IsBlocked(inventory) || !GameApi.CanUseMerchantResults) return false;
         if (!(bool)GameApi.Call(inventory, "TryBeginPurchase")) return false;
         var previous = Current.Value;
+        bool started = false;
         try
         {
             var player = GameApi.Player(inventory);
@@ -59,6 +63,8 @@ internal static class MerchantPurchaseBridge
             // insufficient gold or full potion slots) without sending any result.
             if (!(bool)GameApi.Get(entry, "IsStocked") || !(bool)GameApi.Get(entry, "EnoughGold"))
                 return await (Task<bool>)GameApi.Call(entry, "OnTryPurchaseUnsynchronized", inventory, false);
+            using var vote = await MerchantVoteGuard.AcquireAsync(net, inventory);
+            if (vote == null || !GameApi.IsLocal(player)) return false;
             var kind = entry.GetType().Name.Replace("Merchant", "").Replace("Entry", "");
             var model = kind == "Card" ? GameApi.Get(GameApi.Get(entry, "CreationResult"), "Card") : GameApi.Get(entry, "Model");
             var purchase = new Purchase { Player = player, Model = model, Kind = kind,
@@ -67,9 +73,15 @@ internal static class MerchantPurchaseBridge
             GameApi.Method(purchase.Sync.GetType(), "SyncLocalGoldLost", typeof(int));
             GameApi.Method(purchase.Sync.GetType(), "SyncLocalObtained" + kind, GameApi.Type("Models." + kind + "Model"));
             Current.Value = purchase;
+            started = true;
             bool success = await (Task<bool>)GameApi.Call(entry, "OnTryPurchaseUnsynchronized", inventory, false);
             if (success && !purchase.Sent) Send(purchase);
             return success;
+        }
+        catch (Exception ex) when (!started)
+        {
+            MerchantBlacklistLog.Warn("Purchase cancelled before applying results. " + ex.GetBaseException().Message);
+            return false;
         }
         catch (Exception ex)
         {

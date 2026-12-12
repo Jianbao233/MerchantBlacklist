@@ -29,7 +29,8 @@ internal static class InventoryFilter
             if (!GameApi.IsLocal(player)) return false;
             if (GameApi.UsesMerchantPurchaseSync)
             {
-                if ((bool)GameApi.Get(inventory, "IsBlitzShop") || (!initialCreation && !GameApi.CanUseMerchantResults)
+                if ((bool)GameApi.Get(inventory, "IsBlitzShop") || (!initialCreation
+                    && (!GameApi.CanUseMerchantResults || MerchantVoteGuard.IsLeaving(GameApi.RunManager)))
                     || MerchantPurchaseBridge.IsBlocked(inventory)) return false;
                 locked = (bool)GameApi.Call(inventory, "TryBeginPurchase");
                 if (!locked) return false;

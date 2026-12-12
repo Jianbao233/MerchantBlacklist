@@ -24,6 +24,8 @@ internal static class MerchantPurchasePatch
 
     static void Postfix(object __instance, object __0, ref Task<bool> __result)
     {
+        // The native exit guard can reject a click after its inventory list was cleared.
+        if (MerchantVoteGuard.IsLeaving(GameApi.RunManager)) return;
         var inventory = GameApi.Call(__instance, "GetInventoryFor", GameApi.Get(__0, "Player"));
         if (GameApi.IsLocal(GameApi.Player(inventory))) __result = AfterPurchase(__result, inventory);
     }
